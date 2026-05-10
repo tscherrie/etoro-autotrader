@@ -5,13 +5,13 @@ description: Use the local eToro Autotrader plugin to run daily autonomous tradi
 
 # eToro Autotrader
 
-Use the local CLI:
+Use the local CLI from the plugin root:
 
-`/Users/jeremias/.codex/plugins/personal/plugins/etoro-autotrader/scripts/etoro-autotrader`
+`scripts/etoro-autotrader`
 
 State is stored in:
 
-`/Users/jeremias/.codex/automation-data/etoro-autotrader`
+`$CODEX_HOME/automation-data/etoro-autotrader` or `~/.codex/automation-data/etoro-autotrader`
 
 The plugin is the canonical control center for onboarding, automations, rules,
 strategy, and local safety checks. Runtime state lives in the state directory.
@@ -35,11 +35,11 @@ strategy, and local safety checks. Runtime state lives in the state directory.
 
 For a new install or a shared plugin recipient, start with:
 
-`/Users/jeremias/.codex/plugins/personal/plugins/etoro-autotrader/scripts/etoro-autotrader intro`
+`scripts/etoro-autotrader intro`
 
 Then run:
 
-`/Users/jeremias/.codex/plugins/personal/plugins/etoro-autotrader/scripts/etoro-autotrader setup-wizard`
+`scripts/etoro-autotrader setup-wizard`
 
 The wizard asks for bot bankroll, eToro user-key handling, schedule, strategy
 mode, and whether to install/sync Codex automations. Prefer environment-variable
@@ -47,11 +47,11 @@ credentials unless the user explicitly approves local plaintext storage.
 
 Automation prompts can be regenerated from the plugin with:
 
-`/Users/jeremias/.codex/plugins/personal/plugins/etoro-autotrader/scripts/etoro-autotrader sync-automations`
+`scripts/etoro-autotrader sync-automations`
 
 Public strategy-lab reports can be exported with:
 
-`/Users/jeremias/.codex/plugins/personal/plugins/etoro-autotrader/scripts/etoro-autotrader export-public-report --participant <id>`
+`scripts/etoro-autotrader export-public-report --participant <id>`
 
 These reports are sanitized and must not include raw ledgers, API keys, account
 ids, exact private balances, exact open positions, or manual portfolio details.
@@ -60,7 +60,7 @@ ids, exact private balances, exact open positions, or manual portfolio details.
 
 1. Run:
 
-   `/Users/jeremias/.codex/plugins/personal/plugins/etoro-autotrader/scripts/etoro-autotrader daily --live`
+   `scripts/etoro-autotrader daily --live`
 
 2. Read the generated market context, ledger, source summary, and blockers.
 3. Read the generated `strategy` object and treat it as binding. The current default posture is aggressive: look for valid trades when risk budget allows.
@@ -72,7 +72,7 @@ ids, exact private balances, exact open positions, or manual portfolio details.
 Example open:
 
 ```bash
-/Users/jeremias/.codex/plugins/personal/plugins/etoro-autotrader/scripts/etoro-autotrader open-amount \
+scripts/etoro-autotrader open-amount \
   --symbol AAPL \
   --side buy \
   --amount 250 \
@@ -88,7 +88,7 @@ Use `--dry-run` first when exploring an unfamiliar instrument or stop-loss shape
 
 Run:
 
-`/Users/jeremias/.codex/plugins/personal/plugins/etoro-autotrader/scripts/etoro-autotrader weekly-review`
+`scripts/etoro-autotrader weekly-review`
 
 Review the journal, performance, source usefulness, skipped trades, blockers, and strategy quality. Weekly review should independently decide and persist:
 

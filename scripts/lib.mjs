@@ -10,7 +10,7 @@ export const CODEX_HOME = process.env.CODEX_HOME || path.join(os.homedir(), ".co
 
 export const STATE_DIR =
   process.env.ETORO_AUTOTRADER_STATE_DIR ||
-  "/Users/jeremias/.codex/automation-data/etoro-autotrader";
+  path.join(CODEX_HOME, "automation-data", "etoro-autotrader");
 
 export const DEFAULT_PUBLIC_KEY =
   "sdgdskldFPLGfjHn1421dgnlxdGTbngdflg6290bRjslfihsjhSDsdgGHH25hjf";

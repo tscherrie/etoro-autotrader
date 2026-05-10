@@ -13,11 +13,7 @@ risk ledger:
 - planned loss to stop-loss plus buffer must fit the remaining bot bankroll;
 - manual positions are never liquidated to fund bot trades.
 
-Runtime state lives in:
-
-`/Users/jeremias/.codex/automation-data/etoro-autotrader`
-
-For shared installs, the equivalent default is:
+Runtime state lives outside the plugin by default:
 
 `~/.codex/automation-data/etoro-autotrader`
 
