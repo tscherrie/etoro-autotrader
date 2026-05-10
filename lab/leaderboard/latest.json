@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-05-10T18:01:42.356Z",
+  "period": "2026-W19",
+  "ranking": [
+    {
+      "rank": 1,
+      "participantId": "jeremias",
+      "period": "2026-W19",
+      "score": -0.1637,
+      "realizedReturnPct": 0,
+      "reservedRiskPctOfBankroll": 1.6368,
+      "tradeEvents": 0,
+      "noTradeDecisions": 0
+    }
+  ]
+}

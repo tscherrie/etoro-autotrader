@@ -1,0 +1,13 @@
+{
+  "name": "etoro-autotrader",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Codex plugin for autonomous eToro trading with strategy-lab exports.",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "intro": "scripts/etoro-autotrader intro",
+    "check": "scripts/etoro-autotrader check",
+    "export:public-report": "scripts/etoro-autotrader export-public-report"
+  }
+}

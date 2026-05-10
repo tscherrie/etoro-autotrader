@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "participantId": "jeremias",
+  "updatedAt": "2026-05-10T18:01:42.346Z",
+  "strategy": {
+    "mode": "aggressive",
+    "objective": "Increase trade frequency and accept higher win/loss variance while staying inside the bot ledger and risk governor.",
+    "dailyMandate": {
+      "defaultBias": "trade_when_valid_setup_exists",
+      "noTradeThreshold": "No-trade is allowed only for explicit blockers, market/API unavailability, exhausted risk budget, or no setup that can be expressed with a valid stop-loss.",
+      "targetConcurrentPositions": {
+        "min": 2,
+        "max": 5
+      },
+      "targetNewTradesPerWeek": {
+        "min": 2,
+        "max": 5
+      },
+      "targetNewTradesPerDailyRun": {
+        "min": 1,
+        "max": 2
+      }
+    },
+    "risk": {
+      "perTradePlannedLossUsd": {
+        "targetMin": 150,
+        "targetMax": 350,
+        "hardMax": 500
+      },
+      "targetReservedRiskPctOfBankroll": {
+        "min": 0.25,
+        "max": 0.55
+      },
+      "hardReservedRiskCapPctOfBankroll": 0.7,
+      "maxLeverage": 5,
+      "minimumRewardToRisk": 1.8,
+      "preferredRewardToRisk": 2.5,
+      "requireStopLoss": true
+    },
+    "playbook": [
+      "Prefer liquid, high-beta instruments with a clear catalyst or momentum thesis.",
+      "Use long or short positions; do not require perfect conviction when risk/reward and stop placement are valid.",
+      "Use dry-run for unfamiliar instruments, then execute live through open-amount if the risk governor passes.",
+      "Scale risk toward the target range while existing reserved risk is below 25% of bankroll.",
+      "Close or reduce only bot-owned positions when the thesis breaks, stop risk becomes invalid, or capital has a stronger replacement setup."
+    ],
+    "journalRequirements": [
+      "Record no-trade or skipped-trade decisions with journal-decision and a concrete reason.",
+      "Include source or market-context attribution in every open thesis."
+    ]
+  },
+  "privacy": {
+    "excludes": [
+      "api keys",
+      "account ids",
+      "raw ledger",
+      "exact private balances",
+      "exact open positions"
+    ]
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "name": "etoro-autotrader",
+  "version": "0.1.0",
+  "description": "Autonomous eToro main-account trading with onboarding, Codex automations, weekly strategy ownership, and a hard bot-owned risk budget.",
+  "author": {
+    "name": "Jeremias / Codex local plugins"
+  },
+  "license": "UNLICENSED",
+  "keywords": [
+    "etoro",
+    "trading",
+    "autotrader",
+    "local-plugin"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "eToro Autotrader",
+    "shortDescription": "Autonomous eToro trading with setup, strategy, automations, and a risk governor.",
+    "longDescription": "Autonomous eToro main-account trading. The plugin owns onboarding, daily and weekly Codex automations, active strategy, source policy, local journal, and the hard stop-loss risk governor. The bot may trade freely within a local bankroll while never closing positions it did not open.",
+    "developerName": "Jeremias / Codex local plugins",
+    "category": "Finance",
+    "capabilities": [
+      "Interactive",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "Run the eToro daily trader",
+      "Review eToro bot performance",
+      "Set up eToro Autotrader",
+      "Sync eToro trading automations"
+    ],
+    "brandColor": "#13C636",
+    "screenshots": []
+  }
+}

@@ -1,0 +1,28 @@
+# Local secrets and live trading state
+.env
+.env.*
+config.json
+ledger.json
+journal.jsonl
+daily-context.json
+pending_proposals.json
+source_registry.json
+automation-memory.md
+
+# If someone copies the runtime state into the repo by accident, keep it out.
+automation-data/
+state/
+runtime/
+private/
+*.private.json
+*.secret.json
+
+# Dependencies and local build output
+node_modules/
+coverage/
+.DS_Store
+npm-debug.log*
+
+# Keep public strategy-lab reports, but never commit private report variants.
+lab/**/*.private.json
+lab/**/raw-ledger*.json

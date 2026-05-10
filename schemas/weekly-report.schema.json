@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/etoro-autotrader/weekly-report.schema.json",
+  "title": "eToro Autotrader Public Weekly Report",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "generatedAt",
+    "participantId",
+    "period",
+    "strategy",
+    "activity",
+    "performance",
+    "sources",
+    "privacy"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "generatedAt": { "type": "string", "format": "date-time" },
+    "participantId": { "type": "string", "pattern": "^[a-z0-9._-]{1,64}$" },
+    "period": { "type": "string", "pattern": "^\\d{4}-W\\d{2}$" },
+    "strategy": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "activity": {
+      "type": "object",
+      "required": [
+        "tradeEvents",
+        "opens",
+        "closes",
+        "noTradeDecisions",
+        "blockers",
+        "openBotPositions",
+        "pendingOpenOrders",
+        "pendingCloseOrders"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "tradeEvents": { "type": "integer", "minimum": 0 },
+        "opens": { "type": "integer", "minimum": 0 },
+        "closes": { "type": "integer", "minimum": 0 },
+        "noTradeDecisions": { "type": "integer", "minimum": 0 },
+        "blockers": { "type": "integer", "minimum": 0 },
+        "openBotPositions": { "type": "integer", "minimum": 0 },
+        "pendingOpenOrders": { "type": "integer", "minimum": 0 },
+        "pendingCloseOrders": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "performance": {
+      "type": "object",
+      "required": ["realizedReturnPct", "reservedRiskPctOfBankroll", "score", "scoreMethod"],
+      "additionalProperties": false,
+      "properties": {
+        "realizedReturnPct": { "type": "number" },
+        "reservedRiskPctOfBankroll": { "type": "number", "minimum": 0 },
+        "score": { "type": "number" },
+        "scoreMethod": { "type": "string" }
+      }
+    },
+    "sources": {
+      "type": "object",
+      "required": ["activeCount", "usefulCount", "tags"],
+      "additionalProperties": false,
+      "properties": {
+        "activeCount": { "type": "integer", "minimum": 0 },
+        "usefulCount": { "type": "integer", "minimum": 0 },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "privacy": {
+      "type": "object",
+      "required": ["sanitized", "excludes"],
+      "additionalProperties": true,
+      "properties": {
+        "sanitized": { "type": "boolean", "const": true },
+        "excludes": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}

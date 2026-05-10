@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/etoro-autotrader/strategy-card.schema.json",
+  "title": "eToro Autotrader Strategy Card",
+  "type": "object",
+  "required": ["schemaVersion", "participantId", "updatedAt", "strategy", "privacy"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "participantId": { "type": "string", "pattern": "^[a-z0-9._-]{1,64}$" },
+    "updatedAt": { "type": "string", "format": "date-time" },
+    "strategy": {
+      "type": "object",
+      "required": ["mode", "objective", "dailyMandate", "risk", "playbook"],
+      "additionalProperties": true,
+      "properties": {
+        "mode": { "type": "string" },
+        "objective": { "type": "string" },
+        "dailyMandate": { "type": "object" },
+        "risk": { "type": "object" },
+        "playbook": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "journalRequirements": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "privacy": {
+      "type": "object",
+      "required": ["excludes"],
+      "additionalProperties": true,
+      "properties": {
+        "excludes": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}

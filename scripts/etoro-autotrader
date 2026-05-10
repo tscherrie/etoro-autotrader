@@ -1,0 +1,493 @@
+#!/usr/bin/env node
+import readline from "node:readline/promises";
+import { stdin as input, stdout as output } from "node:process";
+import {
+  appendJournal,
+  availableRiskBudget,
+  calculateStopLossRisk,
+  classifySourceProposal,
+  closePosition,
+  dailyContext,
+  defaultStrategy,
+  ensureState,
+  exportPublicLabReport,
+  getMe,
+  getPnl,
+  loadConfig,
+  loadLedger,
+  loadStrategy,
+  openAmount,
+  paths,
+  recordDecision,
+  reconcileLedger,
+  saveLedger,
+  saveStrategy,
+  sumReservedRisk,
+  syncAutomationFiles,
+  validateCloseOwnership,
+  validateOpenPlan,
+  weeklyReviewData,
+  writeJson,
+  readJson
+} from "./lib.mjs";
+
+const command = process.argv[2] || "help";
+const args = parseArgs(process.argv.slice(3));
+
+try {
+  await main(command, args);
+} catch (error) {
+  console.error(JSON.stringify({ ok: false, error: redact(error) }, null, 2));
+  process.exitCode = 1;
+}
+
+async function main(cmd, options) {
+  if (cmd === "help" || options.help) {
+    printHelp();
+    return;
+  }
+  await ensureState();
+  if (cmd === "intro") {
+    await cmdIntro();
+  } else if (cmd === "setup-wizard") {
+    await cmdSetupWizard();
+  } else if (cmd === "setup") {
+    await cmdSetup(options);
+  } else if (cmd === "check") {
+    await cmdCheck();
+  } else if (cmd === "status") {
+    await cmdStatus(options);
+  } else if (cmd === "strategy") {
+    await cmdStrategy(options);
+  } else if (cmd === "sync-automations") {
+    await cmdSyncAutomations(options);
+  } else if (cmd === "journal-decision") {
+    await cmdJournalDecision(options);
+  } else if (cmd === "export-public-report") {
+    await cmdExportPublicReport(options);
+  } else if (cmd === "daily") {
+    const context = await dailyContext({ live: Boolean(options.live) });
+    console.log(JSON.stringify({ ok: true, context }, null, 2));
+  } else if (cmd === "weekly-review") {
+    const summary = await weeklyReviewData();
+    console.log(JSON.stringify({ ok: true, summary }, null, 2));
+  } else if (cmd === "risk-check") {
+    await cmdRiskCheck(options);
+  } else if (cmd === "open-amount") {
+    await cmdOpenAmount(options);
+  } else if (cmd === "close") {
+    await cmdClose(options);
+  } else if (cmd === "reconcile") {
+    const config = await loadConfig();
+    const ledger = await loadLedger();
+    const result = await reconcileLedger(config, ledger);
+    console.log(JSON.stringify({ ok: true, summary: result.ledger }, null, 2));
+  } else if (cmd === "propose-source") {
+    await cmdProposeSource(options);
+  } else if (cmd === "approve-proposal") {
+    await cmdApproveProposal(options);
+  } else {
+    throw new Error(`Unknown command: ${cmd}`);
+  }
+}
+
+async function cmdIntro() {
+  const config = await loadConfig();
+  const strategy = await loadStrategy();
+  console.log(JSON.stringify({
+    ok: true,
+    name: "eToro Autotrader",
+    purpose: "Autonomous eToro main-account trading through a Codex plugin, with weekly strategy ownership and daily execution.",
+    safetyModel: [
+      "All live opens/closes must go through this CLI.",
+      "Every open requires StopLossRate.",
+      "The risk governor refuses plans that exceed the bot risk budget.",
+      "The bot may close only positions recorded in its ledger.",
+      "Weekly review does not place trades; it updates strategy for daily runs."
+    ],
+    firstRun: [
+      "Run `setup-wizard` to configure bankroll, eToro user key handling, strategy mode, and Codex automations.",
+      "Run `check` to verify credentials and portfolio access.",
+      "Run `daily --live` for the daily execution context.",
+      "Run `weekly-review` to review performance and active strategy."
+    ],
+    currentConfig: {
+      stateDir: paths.config.replace(/\/config\.json$/, ""),
+      userKeyConfigured: Boolean(process.env[config.etoro.userKeyEnv || "ETORO_USER_KEY"] || config.etoro.userKey),
+      bankrollUsd: (await loadLedger()).bankrollUsd,
+      strategyMode: strategy.mode
+    }
+  }, null, 2));
+}
+
+async function cmdSetupWizard() {
+  const rl = readline.createInterface({ input, output });
+  try {
+    console.log("eToro Autotrader setup");
+    console.log("This configures local state, credentials handling, active strategy, and Codex automations.");
+    console.log("Trading is live only when daily automation or a user calls live order commands through this CLI.\n");
+
+    const config = await loadConfig();
+    const ledger = await loadLedger();
+    const bankroll = Number(await askWithDefault(rl, "Bot risk bankroll in USD", ledger.bankrollUsd || 5000));
+    if (!Number.isFinite(bankroll) || bankroll <= 0) throw new Error("Bankroll must be a positive number");
+    ledger.bankrollUsd = bankroll;
+    await saveLedger(ledger);
+
+    const envName = await askWithDefault(rl, "Environment variable name for eToro x-user-key", config.etoro.userKeyEnv || "ETORO_USER_KEY");
+    config.etoro.userKeyEnv = envName;
+    const currentKeyConfigured = Boolean(process.env[envName] || config.etoro.userKey);
+    const keyAnswer = await rl.question(`Paste eToro x-user-key now? ${currentKeyConfigured ? "(already configured; leave blank to keep)" : "(leave blank to configure later)"} `);
+    if (keyAnswer.trim()) {
+      const store = await askYesNo(rl, "Store this key in local config? If no, export it via the environment variable instead", false);
+      if (store) {
+        config.etoro.userKey = keyAnswer.trim();
+        config.etoro.userKeySource = "user-approved-local-config";
+      } else {
+        config.etoro.userKey = null;
+        config.etoro.userKeySource = "environment-only";
+        console.log(`Set ${envName} in your shell or automation environment before live runs.`);
+      }
+    }
+
+    config.automation.dailyDefaultTime = await askWithDefault(rl, "Daily automation time, 24h local", config.automation.dailyDefaultTime || "16:45");
+    config.automation.weeklyReviewTime = await askWithDefault(rl, "Weekly review time", config.automation.weeklyReviewTime || "Sunday 19:30");
+    await writeJson(paths.config, config);
+
+    const strategy = {
+      ...defaultStrategy(),
+      mode: await askWithDefault(rl, "Strategy mode", "aggressive"),
+      updatedBy: "setup-wizard"
+    };
+    const savedStrategy = await saveStrategy(strategy, "setup-wizard");
+
+    const installAutomations = await askYesNo(rl, "Install/sync Codex daily and weekly automations now", true);
+    const automationResults = installAutomations
+      ? await syncAutomationFiles({ config, cwd: process.env.HOME || process.cwd() })
+      : [];
+
+    console.log(JSON.stringify({
+      ok: true,
+      stateDir: paths.config.replace(/\/config\.json$/, ""),
+      bankrollUsd: ledger.bankrollUsd,
+      userKeyConfigured: Boolean(process.env[config.etoro.userKeyEnv || "ETORO_USER_KEY"] || config.etoro.userKey),
+      strategyMode: savedStrategy.mode,
+      automations: automationResults
+    }, null, 2));
+  } finally {
+    rl.close();
+  }
+}
+
+async function cmdSetup(options) {
+  const config = await loadConfig();
+  if (options["user-key"]) {
+    config.etoro.userKey = String(options["user-key"]);
+    config.etoro.userKeySource = "user-approved-local-config";
+    await writeJson(paths.config, config);
+    await appendJournal({ type: "config_user_key_stored", storage: "local-config" });
+  }
+  const ledger = await loadLedger();
+  ledger.bankrollUsd = Number(options.bankroll || ledger.bankrollUsd || 5000);
+  await saveLedger(ledger);
+  console.log(JSON.stringify({
+    ok: true,
+    stateDir: paths.config.replace(/\/config\.json$/, ""),
+    bankrollUsd: ledger.bankrollUsd,
+    userKeyConfigured: Boolean(process.env[config.etoro.userKeyEnv || "ETORO_USER_KEY"] || config.etoro.userKey)
+  }, null, 2));
+}
+
+async function cmdCheck() {
+  const config = await loadConfig();
+  const ledger = await loadLedger();
+  const checks = {
+    state: true,
+    userKeyConfigured: Boolean(process.env[config.etoro.userKeyEnv || "ETORO_USER_KEY"] || config.etoro.userKey),
+    apiAuth: false,
+    portfolioRead: false,
+    ledger: {
+      bankrollUsd: ledger.bankrollUsd,
+      reservedRiskUsd: sumReservedRisk(ledger),
+      availableRiskBudgetUsd: availableRiskBudget(ledger),
+      openBotPositions: Object.keys(ledger.openPositions || {}).length
+    }
+  };
+  if (checks.userKeyConfigured) {
+    const me = await getMe(config);
+    checks.apiAuth = Boolean(me);
+    const pnl = await getPnl(config);
+    checks.portfolioRead = Boolean(pnl.clientPortfolio);
+    checks.portfolioSummary = {
+      positions: pnl.clientPortfolio?.positions?.length || 0,
+      pendingOpen: pnl.clientPortfolio?.ordersForOpen?.length || 0
+    };
+  }
+  await appendJournal({ type: "check_completed", checks });
+  console.log(JSON.stringify({ ok: true, checks }, null, 2));
+}
+
+async function cmdStatus(options) {
+  const ledger = await loadLedger();
+  const strategy = await loadStrategy();
+  const status = {
+    bankrollUsd: ledger.bankrollUsd,
+    realizedPnlUsd: ledger.realizedPnlUsd,
+    reservedRiskUsd: sumReservedRisk(ledger),
+    availableRiskBudgetUsd: availableRiskBudget(ledger),
+    paused: ledger.paused,
+    strategy: {
+      mode: strategy.mode,
+      updatedAt: strategy.updatedAt,
+      updatedBy: strategy.updatedBy,
+      objective: strategy.objective
+    },
+    openBotPositions: Object.values(ledger.openPositions || {}),
+    pendingOpenOrders: Object.values(ledger.pendingOpenOrders || {}),
+    pendingCloseOrders: Object.values(ledger.pendingCloseOrders || {})
+  };
+  if (options.reconcile) {
+    const config = await loadConfig();
+    await reconcileLedger(config, ledger);
+  }
+  console.log(JSON.stringify({ ok: true, status }, null, 2));
+}
+
+async function cmdStrategy(options) {
+  if (options.reset || options["apply-default"] || options.mode || options.objective) {
+    const current = await loadStrategy();
+    const strategy = {
+      ...current,
+      ...(options.reset || options["apply-default"] ? defaultStrategy() : {}),
+      mode: options.mode || current.mode || "aggressive",
+      objective: options.objective || current.objective || defaultStrategy().objective
+    };
+    const saved = await saveStrategy(strategy, options.by || "strategy-command");
+    console.log(JSON.stringify({ ok: true, strategy: saved }, null, 2));
+    return;
+  }
+  console.log(JSON.stringify({ ok: true, strategy: await loadStrategy() }, null, 2));
+}
+
+async function cmdSyncAutomations(options) {
+  const config = await loadConfig();
+  const results = await syncAutomationFiles({
+    config,
+    cwd: options.cwd || process.env.HOME || process.cwd(),
+    dryRun: Boolean(options["dry-run"])
+  });
+  console.log(JSON.stringify({ ok: true, dryRun: Boolean(options["dry-run"]), automations: results }, null, 2));
+}
+
+async function cmdJournalDecision(options) {
+  requireOption(options, "decision");
+  requireOption(options, "reason");
+  const entry = await recordDecision({
+    decision: options.decision,
+    reason: options.reason,
+    action: options.action || "none",
+    symbol: options.symbol || null,
+    source: options.source || "daily-automation"
+  });
+  console.log(JSON.stringify({ ok: true, entry }, null, 2));
+}
+
+async function cmdExportPublicReport(options) {
+  const result = await exportPublicLabReport({
+    participant: options.participant,
+    period: options.period,
+    dryRun: Boolean(options["dry-run"])
+  });
+  console.log(JSON.stringify({ ok: true, ...result }, null, 2));
+}
+
+async function cmdRiskCheck(options) {
+  const config = await loadConfig();
+  const ledger = await loadLedger();
+  const plan = options.json
+    ? JSON.parse(String(options.json))
+    : {
+        side: options.side || "buy",
+        amount: Number(options.amount),
+        amountInUnits: options["amount-in-units"] == null ? null : Number(options["amount-in-units"]),
+        leverage: Number(options.leverage || 1),
+        entryRate: Number(options["entry-rate"]),
+        stopLossRate: Number(options["stop-loss"])
+      };
+  const validation = validateOpenPlan(plan, ledger, config);
+  console.log(JSON.stringify({ ok: true, validation }, null, 2));
+}
+
+async function cmdOpenAmount(options) {
+  requireOption(options, "symbol");
+  requireOption(options, "amount");
+  requireOption(options, "stop-loss");
+  const config = await loadConfig();
+  const ledger = await loadLedger();
+  const result = await openAmount(config, ledger, {
+    symbol: options.symbol,
+    side: options.side || "buy",
+    amount: Number(options.amount),
+    leverage: Number(options.leverage || 1),
+    stopLossRate: Number(options["stop-loss"]),
+    takeProfitRate: options["take-profit"] == null ? null : Number(options["take-profit"]),
+    isTslEnabled: Boolean(options.tsl),
+    thesis: options.thesis || null,
+    entryRate: options["entry-rate"] == null ? null : Number(options["entry-rate"]),
+    dryRun: Boolean(options["dry-run"])
+  });
+  console.log(JSON.stringify({ ok: true, result }, null, 2));
+}
+
+async function cmdClose(options) {
+  requireOption(options, "position-id");
+  const config = await loadConfig();
+  const ledger = await loadLedger();
+  const result = await closePosition(config, ledger, {
+    positionID: String(options["position-id"]),
+    unitsToDeduct: options.units == null ? null : Number(options.units),
+    reason: options.reason || null,
+    dryRun: Boolean(options["dry-run"])
+  });
+  console.log(JSON.stringify({ ok: true, result }, null, 2));
+}
+
+async function cmdProposeSource(options) {
+  requireOption(options, "id");
+  requireOption(options, "url");
+  const source = {
+    id: options.id,
+    name: options.name || options.id,
+    url: options.url,
+    type: options.type || "rss",
+    active: true,
+    requiresSignup: Boolean(options["requires-signup"]),
+    requiresPayment: Boolean(options["requires-payment"]),
+    requiresApiKey: Boolean(options["requires-api-key"]),
+    requiresPersonalData: Boolean(options["requires-personal-data"]),
+    tags: String(options.tags || "").split(",").map((tag) => tag.trim()).filter(Boolean),
+    usefulnessScore: 0,
+    addedBy: "autotrader"
+  };
+  const classification = classifySourceProposal(source);
+  if (classification.canAutoAdd) {
+    const registry = await readJson(paths.sources, { version: 1, sources: [] });
+    registry.sources = registry.sources.filter((existing) => existing.id !== source.id);
+    registry.sources.push(source);
+    await writeJson(paths.sources, registry);
+    await appendJournal({ type: "source_auto_added", sourceID: source.id, url: source.url });
+    console.log(JSON.stringify({ ok: true, added: true, source }, null, 2));
+    return;
+  }
+  const proposals = await readJson(paths.proposals, { version: 1, proposals: [] });
+  const proposal = {
+    id: `source-${source.id}-${Date.now()}`,
+    type: "source",
+    status: "pending",
+    createdAt: new Date().toISOString(),
+    source,
+    reason: classification.reason
+  };
+  proposals.proposals.push(proposal);
+  await writeJson(paths.proposals, proposals);
+  await appendJournal({ type: "source_proposed", proposalID: proposal.id, sourceID: source.id });
+  console.log(JSON.stringify({ ok: true, added: false, proposal }, null, 2));
+}
+
+async function cmdApproveProposal(options) {
+  requireOption(options, "id");
+  const proposals = await readJson(paths.proposals, { version: 1, proposals: [] });
+  const proposal = proposals.proposals.find((item) => item.id === options.id);
+  if (!proposal) throw new Error(`No proposal found with id ${options.id}`);
+  if (proposal.type !== "source") throw new Error(`Unsupported proposal type ${proposal.type}`);
+  const registry = await readJson(paths.sources, { version: 1, sources: [] });
+  registry.sources = registry.sources.filter((existing) => existing.id !== proposal.source.id);
+  registry.sources.push({ ...proposal.source, active: true });
+  proposal.status = "approved";
+  proposal.approvedAt = new Date().toISOString();
+  await writeJson(paths.sources, registry);
+  await writeJson(paths.proposals, proposals);
+  await appendJournal({ type: "proposal_approved", proposalID: proposal.id });
+  console.log(JSON.stringify({ ok: true, approved: proposal.id }, null, 2));
+}
+
+function parseArgs(argv) {
+  const result = {};
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (!arg.startsWith("--")) {
+      result._ ||= [];
+      result._.push(arg);
+      continue;
+    }
+    const key = arg.slice(2);
+    const next = argv[i + 1];
+    if (next == null || next.startsWith("--")) {
+      result[key] = true;
+    } else {
+      result[key] = next;
+      i += 1;
+    }
+  }
+  return result;
+}
+
+function requireOption(options, name) {
+  if (options[name] == null || options[name] === "") throw new Error(`Missing required --${name}`);
+}
+
+async function askWithDefault(rl, question, fallback) {
+  const answer = await rl.question(`${question} [${fallback}]: `);
+  return answer.trim() || String(fallback);
+}
+
+async function askYesNo(rl, question, fallback = false) {
+  const suffix = fallback ? "Y/n" : "y/N";
+  const answer = await rl.question(`${question} (${suffix}): `);
+  if (!answer.trim()) return fallback;
+  return /^y(es)?$/i.test(answer.trim());
+}
+
+function printHelp() {
+  console.log(`eToro Autotrader
+
+Commands:
+  intro
+  setup-wizard
+  setup [--bankroll 5000] [--user-key KEY]
+  check
+  status [--reconcile]
+  strategy [--apply-default] [--mode aggressive]
+  sync-automations [--dry-run]
+  journal-decision --decision no_trade --reason TEXT [--action none] [--symbol SYMBOL]
+  export-public-report [--participant ID] [--period YYYY-Www] [--dry-run]
+  daily [--live]
+  weekly-review
+  risk-check --amount N --entry-rate N --stop-loss N [--side buy|sell] [--leverage N]
+  open-amount --symbol SYMBOL --amount N --stop-loss N [--side buy|sell] [--leverage N] [--take-profit N] [--tsl] [--dry-run] --thesis TEXT
+  close --position-id ID [--units N] [--reason TEXT] [--dry-run]
+  propose-source --id ID --url URL [--requires-signup] [--requires-payment] [--requires-api-key] [--requires-personal-data]
+  approve-proposal --id ID
+`);
+}
+
+function redact(error) {
+  return {
+    message: String(error.message || error),
+    status: error.status || null,
+    body: error.body ? redactKeys(error.body) : null
+  };
+}
+
+function redactKeys(value) {
+  if (Array.isArray(value)) return value.map(redactKeys);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        key,
+        /key|token|secret|auth/i.test(key) ? "[redacted]" : redactKeys(item)
+      ])
+    );
+  }
+  return value;
+}
